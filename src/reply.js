@@ -43,11 +43,17 @@ let client = null;
 let clientKey = "";
 let useFallbacks = true;
 
-export async function composeReply({ claudeKey, model, english, formal, about, recent }) {
-  if (!client || clientKey !== claudeKey) {
+export async function composeReply({ claudeKey, claudeWorkspace, model, english, formal, about, recent }) {
+  const cacheKey = `${claudeKey}|${claudeWorkspace ?? ""}`;
+  if (!client || clientKey !== cacheKey) {
     // The key is the guest's own, typed into their own phone and kept there.
-    client = new Anthropic({ apiKey: claudeKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
-    clientKey = claudeKey;
+    client = new Anthropic({
+      apiKey: claudeKey,
+      dangerouslyAllowBrowser: true,
+      maxRetries: 2,
+      ...(claudeWorkspace ? { defaultHeaders: { "anthropic-workspace-id": claudeWorkspace } } : {}),
+    });
+    clientKey = cacheKey;
   }
 
   const request = () => {
@@ -71,7 +77,13 @@ export async function composeReply({ claudeKey, model, english, formal, about, r
   } catch (error) {
     if (error instanceof Anthropic.BadRequestError && useFallbacks) {
       useFallbacks = false;
-      message = await request();
+      try {
+        message = await request();
+      } catch (second) {
+        throw new Error(`Claude rejected the request: ${second?.message ?? "unknown reason"}`);
+      }
+    } else if (error instanceof Anthropic.BadRequestError) {
+      throw new Error(`Claude rejected the request: ${error.message}`);
     } else if (error instanceof Anthropic.AuthenticationError) {
       throw new Error("Claude rejected the API key. Check it in Settings.");
     } else if (error instanceof Anthropic.RateLimitError) {

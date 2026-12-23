@@ -130,6 +130,7 @@ export function createReplyPanel({ demo, getSettings, listener, flushFeed, setRo
         ? await wait(700).then(() => DEMO_PHRASE)
         : await composeReply({
             claudeKey: settings.claudeKey,
+            claudeWorkspace: settings.claudeWorkspace,
             model: settings.model,
             english,
             formal: $("replyFormal").checked,
@@ -180,7 +181,15 @@ export function createReplyPanel({ demo, getSettings, listener, flushFeed, setRo
     if (!sheet.open) sheet.showModal();
   }
 
-  dictate.addEventListener("click", () => (dictating ? stopDictation() : startDictation()));
+  // Stopping goes straight on to the Polish phrase; no second tap.
+  dictate.addEventListener("click", async () => {
+    if (!dictating) {
+      startDictation();
+      return;
+    }
+    await stopDictation();
+    if (input.value.trim()) makePolish();
+  });
   make.addEventListener("click", makePolish);
   $("replyReset").addEventListener("click", reset);
   $("replyClose").addEventListener("click", () => sheet.close());

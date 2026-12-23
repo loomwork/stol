@@ -21,6 +21,7 @@ const STATUS_TEXT = {
 const defaults = {
   sonioxKey: "",
   claudeKey: "",
+  claudeWorkspace: "",
   model: MODELS[0].id,
   about: "",
   textSize: 1,
@@ -303,6 +304,7 @@ function releaseWakeLock() {
 const interpreter = createInterpreter({
   getSettings: () => ({
     claudeKey: settings.claudeKey,
+    claudeWorkspace: settings.claudeWorkspace,
     model: settings.model,
     about: settings.about,
     speakerNames: currentSpeakerNames(),
@@ -440,6 +442,7 @@ function renderModelHint() {
 function openSettings(focusId) {
   $("sonioxKey").value = settings.sonioxKey;
   $("claudeKey").value = settings.claudeKey;
+  $("claudeWorkspace").value = settings.claudeWorkspace;
   $("model").value = MODELS.some((m) => m.id === settings.model) ? settings.model : MODELS[0].id;
   $("about").value = settings.about;
   $("textSize").value = String(settings.textSize);
@@ -468,6 +471,7 @@ $("settingsForm").addEventListener("submit", () => {
   settings = {
     sonioxKey: $("sonioxKey").value.trim(),
     claudeKey: $("claudeKey").value.trim(),
+    claudeWorkspace: $("claudeWorkspace").value.trim(),
     model: $("model").value,
     about: $("about").value.trim(),
     textSize: Number($("textSize").value) || 1,

@@ -27,11 +27,18 @@ export function createInterpreter({ getSettings, onResult, onError, onBusy }) {
   let clientKey = "";
   let useFallbacks = true; // dropped for the session if the account rejects the option
 
-  function getClient(key) {
-    if (!client || clientKey !== key) {
+  function getClient(key, workspace) {
+    const cacheKey = `${key}|${workspace ?? ""}`;
+    if (!client || clientKey !== cacheKey) {
       // The key is the guest's own, typed into their own phone and kept there.
-      client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1 });
-      clientKey = key;
+      client = new Anthropic({
+        apiKey: key,
+        dangerouslyAllowBrowser: true,
+        maxRetries: 1,
+        // Needed when the key is not tied to one workspace.
+        ...(workspace ? { defaultHeaders: { "anthropic-workspace-id": workspace } } : {}),
+      });
+      clientKey = cacheKey;
     }
     return client;
   }
@@ -97,7 +104,7 @@ export function createInterpreter({ getSettings, onResult, onError, onBusy }) {
 
   async function interpret(batch) {
     const settings = getSettings();
-    const anthropic = getClient(settings.claudeKey);
+    const anthropic = getClient(settings.claudeKey, settings.claudeWorkspace);
     const model = settings.model || MODELS[0].id;
 
     const params = {
