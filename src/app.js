@@ -393,6 +393,7 @@ const listener = createListener({
     // "discard": the phone is playing a Polish phrase aloud; keep it out of the feed.
   },
   onState: (next) => {
+    replyPanel.micState(next);
     if (next === "listening") hideNoticeIfTransient();
     if (next === "idle") segmenter.flush();
     setState(next);
@@ -405,7 +406,10 @@ const listener = createListener({
       addDivider("Reconnected. Speaker numbers may have changed.");
     }
   },
-  onError: handleError,
+  onError: (error) => {
+    replyPanel.micError(error);
+    handleError(error);
+  },
 });
 
 const demo = createDemo({ segmenter, onResult: applyResult, onState: setState });

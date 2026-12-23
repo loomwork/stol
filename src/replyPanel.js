@@ -27,18 +27,26 @@ export function createReplyPanel({
 }) {
   const sheet = $("reply");
   const input = $("replyInput");
-  const dictate = $("replyDictate");
+  const mic = $("replyMic");
+  const micLabel = $("replyMicLabel");
+  const micStatus = $("replyMicStatus");
   const make = $("replyMake");
   const result = $("replyResult");
   const play = $("replyPlay");
   const error = $("replyError");
 
-  let dictating = false;
-  let startedListener = false;
+  let holding = false; // finger is down on the mic
+  let settling = null; // resolves when Soniox has settled the last words
+  let heldAt = 0;
+  let micReady = Boolean(demo); // the microphone is connected and hearing
+  let startedListener = false; // the sheet turned listening on, so it turns it off
   let base = "";
   let heard = "";
   let phrase = null;
   let busy = false;
+
+  // Where microphone words go while the sheet is open and the mic button is up.
+  const restingRoute = () => (startedListener ? "discard" : "feed");
 
   const speaker = createSpeaker({
     getSonioxKey: () => (demo ? "" : getSettings().sonioxKey),
@@ -51,7 +59,7 @@ export function createReplyPanel({
     onEnd: () => {
       play.textContent = "Play it again";
       setTimeout(() => {
-        if (!dictating) setRoute("feed");
+        if (!holding) setRoute(sheet.open ? restingRoute() : "feed");
       }, 600);
     },
   });
@@ -61,65 +69,117 @@ export function createReplyPanel({
     error.hidden = !message;
   }
 
-  function renderDictate() {
-    dictate.setAttribute("aria-pressed", String(dictating));
-    dictate.textContent = dictating ? "Stop, I'm done" : "Say it in English";
+  function renderMic() {
+    mic.setAttribute("aria-pressed", String(holding));
+    mic.dataset.waiting = String(holding && !micReady);
+    if (holding) {
+      micLabel.textContent = micReady ? "Listening, let go when done" : "Connecting, keep holding";
+    } else {
+      micLabel.textContent = "Hold to speak";
+    }
   }
 
   function joined(a, b) {
     return [a, b.trim()].filter(Boolean).join(" ");
   }
 
-  // Tokens from the microphone while the guest is dictating.
+  // Tokens from the microphone while the mic button is held or settling.
   function hear(tokens) {
     let tail = "";
+    let finished = false;
     for (const token of tokens ?? []) {
       if (!token || typeof token.text !== "string") continue;
+      if (token.text === "<fin>") finished = true;
       if (token.translation_status === "translation" || CONTROL_TOKEN.test(token.text)) continue;
       if (token.is_final) heard += token.text;
       else tail += token.text;
     }
     input.value = joined(base, heard + tail);
+    if (finished) settling?.done();
   }
 
-  async function startDictation() {
-    showError("");
-    if (demo) {
-      input.value = "Thank you, everything was delicious";
-      return;
+  // The listener tells the sheet when the microphone is really on.
+  function micState(next) {
+    micReady = next === "listening";
+    if (sheet.open) renderMic();
+  }
+
+  function micError(problem) {
+    if (!sheet.open) return;
+    holding = false;
+    renderMic();
+    showError(problem?.message || "The microphone stopped working.");
+  }
+
+  // Have the microphone connected before the first press, so no words are lost.
+  function warmUp() {
+    if (demo || !getSettings().sonioxKey) return;
+    if (!listener.isWanted()) {
+      startedListener = true;
+      setRoute("discard");
+      listener.start();
     }
-    const settings = getSettings();
-    if (!settings.sonioxKey) {
+  }
+
+  function press() {
+    if (holding || settling) return;
+    showError("");
+    micStatus.textContent = "";
+    if (!demo && !getSettings().sonioxKey) {
       onNeedKeys();
       return;
     }
     speaker.stop();
-    startedListener = !listener.isWanted();
-    flushFeed();
+    if (!demo) {
+      warmUp();
+      flushFeed();
+      setRoute("reply");
+    }
     base = input.value.trim();
     heard = "";
-    dictating = true;
-    setRoute("reply");
-    renderDictate();
-    if (startedListener) listener.start();
+    holding = true;
+    heldAt = Date.now();
+    renderMic();
   }
 
-  async function stopDictation() {
-    if (!dictating) return;
-    listener.finalize();
-    await wait(700);
-    dictating = false;
-    setRoute("feed");
-    renderDictate();
-    if (startedListener) {
-      startedListener = false;
-      await listener.stop();
+  async function release() {
+    if (!holding) return;
+    holding = false;
+    renderMic();
+    const tooShort = Date.now() - heldAt < 350;
+
+    if (demo) {
+      if (tooShort) micStatus.textContent = "Hold the button down while you speak.";
+      else input.value = joined(base, "Thank you, everything was delicious");
+      return;
     }
+
+    micStatus.textContent = "Writing down what you said";
+    // Soniox answers a finalize request with a <fin> marker once every word is settled.
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, 3000);
+      settling = {
+        done: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+      };
+      listener.finalize();
+    });
+    settling = null;
+    if (holding) return;
+    setRoute(sheet.open ? restingRoute() : "feed");
+    input.value = joined(base, heard);
+
+    if (heard.trim()) micStatus.textContent = "Check the words above, then make it Polish.";
+    else if (tooShort) micStatus.textContent = "Hold the button down while you speak.";
+    else if (!micReady) micStatus.textContent = "The microphone was still connecting. Try again.";
+    else micStatus.textContent = "Nothing was heard. Hold the button and speak towards the phone.";
   }
 
   async function makePolish() {
     if (busy) return;
-    if (dictating) await stopDictation();
+    if (holding || settling) return;
     const english = input.value.trim();
     showError("");
     if (!english) {
@@ -183,8 +243,8 @@ export function createReplyPanel({
     input.value = "";
     result.hidden = true;
     showError("");
-    if (!dictating) setRoute("feed");
-    input.focus({ preventScroll: true });
+    micStatus.textContent = "";
+    if (!holding) setRoute(restingRoute());
   }
 
   // Who the reply is for: a saved person, or just a level of politeness.
@@ -223,16 +283,27 @@ export function createReplyPanel({
   function open() {
     fillAudience();
     if (!sheet.open) sheet.showModal();
+    micStatus.textContent = "";
+    renderMic();
+    warmUp();
   }
 
-  // Stopping goes straight on to the Polish phrase; no second tap.
-  dictate.addEventListener("click", async () => {
-    if (!dictating) {
-      startDictation();
-      return;
+  // Hold to speak: finger down starts, finger up ends.
+  mic.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    mic.setPointerCapture?.(event.pointerId);
+    press();
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) mic.addEventListener(type, release);
+  mic.addEventListener("contextmenu", (event) => event.preventDefault());
+  mic.addEventListener("keydown", (event) => {
+    if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+      event.preventDefault();
+      press();
     }
-    await stopDictation();
-    if (input.value.trim()) makePolish();
+  });
+  mic.addEventListener("keyup", (event) => {
+    if (event.key === " " || event.key === "Enter") release();
   });
   make.addEventListener("click", makePolish);
   $("replyReset").addEventListener("click", reset);
@@ -246,10 +317,15 @@ export function createReplyPanel({
   });
   sheet.addEventListener("close", async () => {
     speaker.stop();
-    await stopDictation();
+    holding = false;
+    settling?.done();
     setRoute("feed");
+    if (startedListener) {
+      startedListener = false;
+      await listener.stop();
+    }
   });
 
-  renderDictate();
-  return { open, hear };
+  renderMic();
+  return { open, hear, micState, micError };
 }

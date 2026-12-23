@@ -400,6 +400,31 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .sheet button:disabled { opacity: 0.55; }
 .sheet .notice { margin-top: 1rem; background: var(--beet); }
 
+.mic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 4.4rem;
+  margin-top: 1.2rem;
+  border: 1px solid var(--beet-line);
+  border-radius: 999px;
+  background: var(--beet);
+  color: var(--cream);
+  font-size: 1.1rem;
+  font-weight: 600;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+.mic[aria-pressed="true"] { background: var(--ember); border-color: var(--ember); color: var(--beet); transform: scale(0.98); }
+.mic[data-waiting="true"] { background: var(--beet-raised); color: var(--cream-dim); }
+.mic-status { min-height: 1.3em; text-align: center; }
+.sheet .make { display: block; width: 100%; min-height: 3.4rem; margin-top: 0.9rem; font-size: 1.05rem; }
+
 /* The phrase to say sits on the same wafer card as a note in the feed. */
 .phrase {
   margin-top: 1.4rem;
@@ -424,4 +449,5 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .status[data-state="listening"] .lamp { animation: none; }
   .note { animation: none; }
   .en { transition: none; }
+  .mic { transition: none; }
 }
