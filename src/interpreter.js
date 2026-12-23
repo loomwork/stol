@@ -5,15 +5,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { SYSTEM_PROMPT, buildUserMessage, parseReply } from "./protocol.js";
 
-const GATHER_MS = 350;
+const GATHER_MS = 800;
 const MAX_BATCH = 8;
-const HISTORY_LINES = 14;
+const HISTORY_LINES = 8;
 const MAX_ATTEMPTS = 3;
 
 export const MODELS = [
-  { id: "claude-opus-5-6", label: "Opus 5.6", hint: "Best at sayings and jokes. Slowest and most expensive." },
-  { id: "claude-sonnet-5-6", label: "Sonnet 5.6", hint: "Nearly as good, faster, about half the cost." },
-  { id: "claude-haiku-5-5", label: "Haiku 5.5", hint: "Fastest and very cheap. Weaker on subtle sayings." },
+  { id: "claude-sonnet-5-6", label: "Sonnet 5.6", hint: "Good with sayings and jokes. Roughly $2 to $3 for a long dinner." },
+  { id: "claude-haiku-5-5", label: "Haiku 5.5", hint: "Fastest. Well under $1 for a long dinner. Weaker on subtle sayings." },
+  { id: "claude-opus-5-6", label: "Opus 5.6", hint: "Best with sayings and jokes. Slowest, roughly $4 to $7 for a long dinner." },
 ];
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
