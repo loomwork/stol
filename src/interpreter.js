@@ -157,5 +157,5 @@ export function createInterpreter({ getSettings, onResult, onError, onBusy }) {
     while (history.length > HISTORY_LINES) history.shift();
   }
 
-  return { add, pending: () => queue.length + (running ? 1 : 0) };
+  return { add, pending: () => queue.length + (running ? 1 : 0), recent: (count = 6) => history.slice(-count) };
 }

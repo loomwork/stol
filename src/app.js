@@ -2,6 +2,7 @@ import { createSegmenter } from "./segments.js";
 import { createInterpreter, MODELS } from "./interpreter.js";
 import { createListener } from "./listener.js";
 import { createDemo } from "./demo.js";
+import { createReplyPanel } from "./replyPanel.js";
 
 const $ = (id) => document.getElementById(id);
 const DEMO = new URLSearchParams(location.search).has("demo");
@@ -320,10 +321,15 @@ const segmenter = createSegmenter({
 });
 
 let sessions = 0;
+let route = "feed"; // where microphone words go: "feed", "reply" or "discard"
 
 const listener = createListener({
   getSettings: () => ({ sonioxKey: settings.sonioxKey, about: settings.about }),
-  onTokens: (tokens) => segmenter.push(tokens),
+  onTokens: (tokens) => {
+    if (route === "feed") segmenter.push(tokens);
+    else if (route === "reply") replyPanel.hear(tokens);
+    // "discard": the phone is playing a Polish phrase aloud; keep it out of the feed.
+  },
   onState: (next) => {
     if (next === "listening") hideNoticeIfTransient();
     if (next === "idle") segmenter.flush();
@@ -341,6 +347,23 @@ const listener = createListener({
 });
 
 const demo = createDemo({ segmenter, onResult: applyResult, onState: setState });
+
+const replyPanel = createReplyPanel({
+  demo: DEMO,
+  getSettings: () => settings,
+  listener,
+  flushFeed: () => segmenter.flush(),
+  setRoute: (next) => (route = next),
+  recentLines: () => interpreter.recent(),
+  onNeedKeys: () => {
+    showNotice("Add both API keys to use replies.", { sticky: true });
+    stickyNotice = true;
+    document.getElementById("reply").close();
+    openSettings(settings.sonioxKey ? "claudeKey" : "sonioxKey");
+  },
+});
+
+$("openReply").addEventListener("click", () => replyPanel.open());
 
 let stickyNotice = false;
 

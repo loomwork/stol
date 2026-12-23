@@ -45,8 +45,44 @@
 
 <footer class="dock">
   <p class="notice" id="notice" role="alert" hidden></p>
-  <button class="toggle" id="toggle" type="button" aria-pressed="false">Start listening</button>
+  <div class="dock-row">
+    <button class="reply-open" id="openReply" type="button">Reply</button>
+    <button class="toggle" id="toggle" type="button" aria-pressed="false">Start listening</button>
+  </div>
 </footer>
+
+<dialog class="sheet" id="reply" aria-labelledby="replyTitle">
+  <div class="sheet-head">
+    <h2 id="replyTitle">Reply in Polish</h2>
+    <button class="quiet" id="replyClose" type="button">Close</button>
+  </div>
+
+  <label for="replyInput">What do you want to say?</label>
+  <textarea id="replyInput" rows="3" placeholder="Type it in English, or tap the button below and say it."></textarea>
+
+  <fieldset class="register">
+    <legend>Who are you speaking to?</legend>
+    <label class="check"><input id="replyFormal" name="register" type="radio" value="formal" checked> An elder, politely</label>
+    <label class="check"><input id="replyCasual" name="register" type="radio" value="casual"> Family my age, casually</label>
+  </fieldset>
+
+  <div class="actions">
+    <button class="quiet" id="replyDictate" type="button" aria-pressed="false">Say it in English</button>
+    <button class="primary" id="replyMake" type="button">Make it Polish</button>
+  </div>
+
+  <p class="notice" id="replyError" role="alert" hidden></p>
+
+  <section class="phrase" id="replyResult" aria-live="polite" hidden>
+    <p class="phrase-pl" id="replyPl" lang="pl"></p>
+    <p class="phrase-say" id="replySay"></p>
+    <p class="help" id="replyMeans"></p>
+    <div class="actions">
+      <button class="quiet" id="replyReset" type="button">Reset</button>
+      <button class="primary" id="replyPlay" type="button">Play it</button>
+    </div>
+  </section>
+</dialog>
 
 <dialog class="sheet" id="settings" aria-labelledby="settingsTitle">
   <form method="dialog" id="settingsForm">

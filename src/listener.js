@@ -125,5 +125,14 @@ export function createListener({ getSettings, onTokens, onState, onSessionRestar
     }
   }
 
-  return { start, stop, refresh, isWanted: () => wanted };
+  // Ask Soniox to settle the words heard so far, for the end of a dictated reply.
+  function finalize() {
+    try {
+      recording?.finalize();
+    } catch {
+      // Not recording yet; nothing to settle.
+    }
+  }
+
+  return { start, stop, refresh, finalize, isWanted: () => wanted };
 }
