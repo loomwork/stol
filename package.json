@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "build": "esbuild src/app.js --bundle --format=esm --minify --target=safari16 --outfile=app.bundle.js"
+    "build": "esbuild src/app.js --bundle --format=esm --minify --target=safari16 --outfile=app.bundle.js && node scripts/stamp.js"
   },
   "keywords": [],
   "author": "",
