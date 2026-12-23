@@ -421,11 +421,19 @@ function openSettings(focusId) {
   $("about").value = settings.about;
   $("textSize").value = String(settings.textSize);
   $("showPolish").checked = settings.showPolish;
+  setKeysVisible(false);
   renderModelHint();
   if (!sheet.open) sheet.showModal();
   if (focusId) $(focusId).focus();
 }
 
+function setKeysVisible(visible) {
+  $("showKeys").checked = visible;
+  $("sonioxKey").type = visible ? "text" : "password";
+  $("claudeKey").type = visible ? "text" : "password";
+}
+
+$("showKeys").addEventListener("change", () => setKeysVisible($("showKeys").checked));
 $("openSettings").addEventListener("click", () => openSettings());
 $("model").addEventListener("change", renderModelHint);
 

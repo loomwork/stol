@@ -289,6 +289,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 }
 
 .sheet input[type="password"],
+.sheet input[type="text"],
 .sheet select,
 .sheet textarea {
   display: block;
