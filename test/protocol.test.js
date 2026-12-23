@@ -54,3 +54,15 @@ test("user message omits empty sections", () => {
   const text = buildUserMessage({ batch: [{ id: 1, speaker: "1", pl: "Cześć" }] });
   assert.equal(text, "New lines to interpret:\n#1 [Speaker 1] Cześć");
 });
+
+test("user message lists the people the guest described", () => {
+  const text = buildUserMessage({
+    people: [
+      { id: "a", name: "Halina", role: "my fiancée's grandmother", formal: true },
+      { id: "b", name: "Marek", role: "", formal: false },
+      { id: "c", name: "", role: "nobody" },
+    ],
+    batch: [{ id: 1, speaker: "1", pl: "Cześć" }],
+  });
+  assert.match(text, /People at the table, as the guest describes them:\n- Halina: my fiancée's grandmother\n- Marek\n\nNew lines/);
+});

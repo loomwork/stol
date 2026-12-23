@@ -344,6 +344,49 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
   font-weight: 600;
 }
 
+.sheet input:disabled { opacity: 0.6; }
+#removeKeys { margin-top: 0.8rem; }
+
+/* People */
+
+.sheet h3 { margin: 1.6rem 0 0; font-family: var(--speech); font-weight: 400; font-size: 1.3rem; }
+
+.people { display: grid; gap: 0.7rem; margin: 0.8rem 0; }
+.people:empty { margin: 0.4rem 0; }
+
+.person {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.45rem;
+  padding: 0.7rem;
+  border: 1px solid var(--beet-line);
+  border-radius: 0.7rem;
+}
+.person input, .person select { margin-top: 0 !important; }
+.person-name, .person-role { grid-column: 1 / -1; }
+.person-remove { min-height: 2.6rem; }
+
+.who-people { display: grid; gap: 0.5rem; margin: 0.9rem 0 0.4rem; }
+
+.person-pick {
+  display: grid;
+  gap: 0.1rem;
+  width: 100%;
+  min-height: 3.2rem;
+  padding: 0.6rem 0.9rem;
+  text-align: left;
+  border: 1px solid var(--beet-line);
+  border-radius: 0.7rem;
+  background: var(--beet);
+  color: var(--cream);
+}
+.person-pick[aria-pressed="true"] { border-color: var(--candle); box-shadow: inset 0 0 0 1px var(--candle); }
+.person-pick-name { font-family: var(--speech); font-size: 1.25rem; line-height: 1.2; }
+.person-pick-role { font-size: 0.84rem; color: var(--cream-dim); }
+
+#who .actions { justify-content: flex-end; }
+#who .actions [hidden] { display: none; }
+
 /* Reply sheet */
 
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

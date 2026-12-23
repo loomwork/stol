@@ -120,6 +120,7 @@ export function createInterpreter({ getSettings, onResult, onError, onBusy }) {
             batch,
             speakerNames: settings.speakerNames,
             about: settings.about,
+            people: settings.people,
           }),
         },
       ],

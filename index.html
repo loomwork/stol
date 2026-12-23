@@ -60,11 +60,8 @@
   <label for="replyInput">What do you want to say?</label>
   <textarea id="replyInput" rows="3" placeholder="Type it in English, or tap the button below and say it."></textarea>
 
-  <fieldset class="register">
-    <legend>Who are you speaking to?</legend>
-    <label class="check"><input id="replyFormal" name="register" type="radio" value="formal" checked> An elder, politely</label>
-    <label class="check"><input id="replyCasual" name="register" type="radio" value="casual"> Family my age, casually</label>
-  </fieldset>
+  <label for="replyTo">Who are you speaking to?</label>
+  <select id="replyTo"></select>
 
   <div class="actions">
     <button class="quiet" id="replyDictate" type="button" aria-pressed="false">Say it in English</button>
@@ -100,7 +97,8 @@
     <input id="claudeWorkspace" name="claudeWorkspace" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="wrkspc_...">
     <p class="help">Only needed if Claude says the key is not scoped to a workspace. Find it in the Claude Console under Workspaces.</p>
 
-    <label class="check"><input id="showKeys" type="checkbox"> Show the keys, to copy them to another device</label>
+    <p class="help" id="keysLocked" hidden>Saved keys stay hidden and cannot be read back or edited here. To change one, remove the keys and enter them again.</p>
+    <button class="quiet" id="removeKeys" type="button" hidden>Remove keys from this device</button>
 
     <label for="model">Claude model</label>
     <select id="model" name="model"></select>
@@ -110,6 +108,11 @@
     <textarea id="about" name="about" rows="4" placeholder="Who is at the table and anything useful. For example: Babcia Halina, Wujek Marek, my fiancée Ania. I'm Sam."></textarea>
     <p class="help">Names here are recognised more reliably and help explain who is being talked about.</p>
 
+    <h3 id="peopleTitle">People at the table</h3>
+    <p class="help">Add each person once. At the table, tap a "Speaker" label and pick who it is. Replies to them use the politeness you set here.</p>
+    <div class="people" id="peopleList" role="group" aria-labelledby="peopleTitle"></div>
+    <button class="quiet" id="addPerson" type="button">Add a person</button>
+
     <label for="textSize">Text size</label>
     <input id="textSize" name="textSize" type="range" min="0.85" max="1.5" step="0.05">
 
@@ -118,6 +121,21 @@
     <div class="actions">
       <button class="quiet" id="clearFeed" type="button">Clear the conversation</button>
       <button class="primary" id="saveSettings" type="submit" value="save">Save settings</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="who" aria-labelledby="whoTitle">
+  <h2 id="whoTitle">Who is this?</h2>
+  <div class="who-people" id="whoPeople"></div>
+  <p class="help" id="whoEmpty">Add people in Settings to pick them here with one tap.</p>
+  <form id="whoForm">
+    <label for="whoName">Someone else</label>
+    <input id="whoName" type="text" autocomplete="off" placeholder="Type a name">
+    <div class="actions">
+      <button class="quiet" id="whoCancel" type="button">Cancel</button>
+      <button class="quiet" id="whoClear" type="button">Remove the name</button>
+      <button class="primary" type="submit">Use this name</button>
     </div>
   </form>
 </dialog>

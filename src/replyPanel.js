@@ -14,7 +14,17 @@ const DEMO_PHRASE = {
   means: "Thank you, everything was delicious.",
 };
 
-export function createReplyPanel({ demo, getSettings, listener, flushFeed, setRoute, recentLines, onNeedKeys }) {
+export function createReplyPanel({
+  demo,
+  getSettings,
+  listener,
+  flushFeed,
+  setRoute,
+  recentLines,
+  onNeedKeys,
+  getPeople,
+  lastSpokenPersonId,
+}) {
   const sheet = $("reply");
   const input = $("replyInput");
   const dictate = $("replyDictate");
@@ -133,7 +143,7 @@ export function createReplyPanel({ demo, getSettings, listener, flushFeed, setRo
             claudeWorkspace: settings.claudeWorkspace,
             model: settings.model,
             english,
-            formal: $("replyFormal").checked,
+            ...audience(),
             about: settings.about,
             recent: recentLines(),
           });
@@ -177,7 +187,41 @@ export function createReplyPanel({ demo, getSettings, listener, flushFeed, setRo
     input.focus({ preventScroll: true });
   }
 
+  // Who the reply is for: a saved person, or just a level of politeness.
+  function audience() {
+    const value = $("replyTo").value;
+    if (value.startsWith("person:")) {
+      const person = getPeople().find((p) => p.id === value.slice(7));
+      if (person) {
+        return { formal: person.formal, to: person.role ? `${person.name} (${person.role})` : person.name };
+      }
+    }
+    return { formal: value !== "casual", to: "" };
+  }
+
+  function fillAudience() {
+    const select = $("replyTo");
+    const previous = select.value;
+    const options = [
+      ...getPeople().map((person) => [`person:${person.id}`, person.name]),
+      ["formal", getPeople().length ? "Someone else, politely" : "An elder, politely"],
+      ["casual", getPeople().length ? "Someone else, casually" : "Family my age, casually"],
+    ];
+    select.replaceChildren(
+      ...options.map(([value, label]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        return option;
+      })
+    );
+    const last = lastSpokenPersonId();
+    const wanted = last ? `person:${last}` : previous;
+    select.value = options.some(([value]) => value === wanted) ? wanted : "formal";
+  }
+
   function open() {
+    fillAudience();
     if (!sheet.open) sheet.showModal();
   }
 

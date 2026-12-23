@@ -38,3 +38,8 @@ test("reply message is minimal without notes or history", () => {
     "Register: casual\n\nThe guest wants to say:\nThanks"
   );
 });
+
+test("reply message names who the guest is speaking to", () => {
+  const text = buildReplyMessage({ english: "Thanks", formal: true, to: "Halina (my fiancée's grandmother)" });
+  assert.match(text, /The guest is speaking to: Halina \(my fiancée's grandmother\)\n\nRegister: formal/);
+});

@@ -26,11 +26,14 @@ const defaults = {
   about: "",
   textSize: 1,
   showPolish: true,
+  people: [], // { id, name, role, formal }
 };
 
 function loadSettings() {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(STORE) || "{}") };
+    const saved = { ...defaults, ...JSON.parse(localStorage.getItem(STORE) || "{}") };
+    if (!Array.isArray(saved.people)) saved.people = [];
+    return saved;
   } catch {
     return { ...defaults };
   }
@@ -54,13 +57,20 @@ function applyDisplaySettings() {
 // ---------- speakers ----------
 
 let epoch = 0; // bumps whenever Soniox starts numbering speakers again
-const names = {}; // "epoch:speaker" -> name the guest gave
+const assigned = {}; // "epoch:speaker" -> { personId } or { name }
 
 const speakerKey = (speaker) => (speaker == null ? null : `${epoch}:${speaker}`);
 
+const personById = (id) => settings.people.find((person) => person.id === id);
+
 function speakerName(key) {
   if (key == null) return "Someone";
-  return names[key] || `Speaker ${key.split(":")[1]}`;
+  const who = assigned[key];
+  if (who) {
+    const name = who.personId ? personById(who.personId)?.name : who.name;
+    if (name) return name;
+  }
+  return `Speaker ${key.split(":")[1]}`;
 }
 
 function voiceColor(key) {
@@ -71,23 +81,68 @@ function voiceColor(key) {
 
 function currentSpeakerNames() {
   const map = {};
-  for (const [key, name] of Object.entries(names)) {
+  for (const key of Object.keys(assigned)) {
     const [e, speaker] = key.split(":");
-    if (Number(e) === epoch) map[speaker] = name;
+    if (Number(e) === epoch) map[speaker] = speakerName(key);
   }
   return map;
 }
 
+function refreshNames() {
+  for (const row of rows.values()) row.nameEl.textContent = speakerName(row.key);
+}
+
+function assignSpeaker(key, who) {
+  if (who) assigned[key] = who;
+  else delete assigned[key];
+  refreshNames();
+}
+
+// The saved person who spoke most recently, to preselect in a reply.
+function lastSpokenPersonId() {
+  const ordered = [...rows.values()];
+  for (let i = ordered.length - 1; i >= 0; i--) {
+    const id = assigned[ordered[i].key]?.personId;
+    if (id && personById(id)) return id;
+  }
+  return null;
+}
+
+// Tapping a speaker label opens a picker of saved people.
+let whoKey = null;
+
 function renameSpeaker(key) {
   if (key == null) return;
-  const answer = window.prompt("Who is this?", names[key] || "");
-  if (answer == null) return;
-  const name = answer.trim().slice(0, 30);
-  if (name) names[key] = name;
-  else delete names[key];
-  for (const row of rows.values()) {
-    if (row.key === key) row.nameEl.textContent = speakerName(key);
-  }
+  whoKey = key;
+  const current = assigned[key];
+  const list = $("whoPeople");
+  list.replaceChildren(
+    ...settings.people.map((person) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "person-pick";
+      button.setAttribute("aria-pressed", String(current?.personId === person.id));
+      const name = document.createElement("span");
+      name.className = "person-pick-name";
+      name.textContent = person.name;
+      button.append(name);
+      if (person.role) {
+        const role = document.createElement("span");
+        role.className = "person-pick-role";
+        role.textContent = person.role;
+        button.append(role);
+      }
+      button.addEventListener("click", () => {
+        assignSpeaker(whoKey, { personId: person.id });
+        $("who").close();
+      });
+      return button;
+    })
+  );
+  $("whoEmpty").hidden = settings.people.length > 0;
+  $("whoName").value = current?.name ?? "";
+  $("whoClear").hidden = !current;
+  $("who").showModal();
 }
 
 // ---------- feed ----------
@@ -308,6 +363,7 @@ const interpreter = createInterpreter({
     model: settings.model,
     about: settings.about,
     speakerNames: currentSpeakerNames(),
+    people: settings.people,
   }),
   onResult: applyResult,
   onError: handleError,
@@ -326,7 +382,11 @@ let sessions = 0;
 let route = "feed"; // where microphone words go: "feed", "reply" or "discard"
 
 const listener = createListener({
-  getSettings: () => ({ sonioxKey: settings.sonioxKey, about: settings.about }),
+  getSettings: () => ({
+    sonioxKey: settings.sonioxKey,
+    // Names help the speech recognition spell people correctly.
+    about: [settings.about, ...settings.people.map((person) => person.name)].join("\n"),
+  }),
   onTokens: (tokens) => {
     if (route === "feed") segmenter.push(tokens);
     else if (route === "reply") replyPanel.hear(tokens);
@@ -357,6 +417,8 @@ const replyPanel = createReplyPanel({
   flushFeed: () => segmenter.flush(),
   setRoute: (next) => (route = next),
   recentLines: () => interpreter.recent(),
+  getPeople: () => settings.people,
+  lastSpokenPersonId,
   onNeedKeys: () => {
     showNotice("Add both API keys to use replies.", { sticky: true });
     stickyNotice = true;
@@ -439,27 +501,123 @@ function renderModelHint() {
   $("modelHint").textContent = model?.hint ?? "";
 }
 
+// People editor inside Settings.
+
+function personRow(person) {
+  const row = document.createElement("div");
+  row.className = "person";
+  row.dataset.id = person.id;
+
+  const name = document.createElement("input");
+  name.type = "text";
+  name.className = "person-name";
+  name.placeholder = "Name";
+  name.autocomplete = "off";
+  name.value = person.name;
+  name.setAttribute("aria-label", "Name");
+
+  const role = document.createElement("input");
+  role.type = "text";
+  role.className = "person-role";
+  role.placeholder = "Who they are, e.g. my fiancée's grandmother";
+  role.autocomplete = "off";
+  role.value = person.role;
+  role.setAttribute("aria-label", "Who they are");
+
+  const register = document.createElement("select");
+  register.className = "person-register";
+  register.setAttribute("aria-label", "How you speak to them");
+  for (const [value, label] of [["formal", "Speak politely"], ["casual", "Speak casually"]]) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    register.append(option);
+  }
+  register.value = person.formal ? "formal" : "casual";
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "quiet person-remove";
+  remove.textContent = "Remove";
+  remove.addEventListener("click", () => row.remove());
+
+  row.append(name, role, register, remove);
+  return row;
+}
+
+function renderPeopleEditor(people) {
+  $("peopleList").replaceChildren(...people.map(personRow));
+}
+
+function readPeopleEditor() {
+  return [...$("peopleList").querySelectorAll(".person")]
+    .map((row) => ({
+      id: row.dataset.id,
+      name: row.querySelector(".person-name").value.trim().slice(0, 30),
+      role: row.querySelector(".person-role").value.trim().slice(0, 80),
+      formal: row.querySelector(".person-register").value === "formal",
+    }))
+    .filter((person) => person.name);
+}
+
+$("addPerson").addEventListener("click", () => {
+  const id = `p${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+  const row = personRow({ id, name: "", role: "", formal: true });
+  $("peopleList").append(row);
+  row.querySelector(".person-name").focus();
+});
+
+// Speaker picker.
+
+$("whoForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const name = $("whoName").value.trim().slice(0, 30);
+  if (name && whoKey) assignSpeaker(whoKey, { name });
+  $("who").close();
+});
+$("whoClear").addEventListener("click", () => {
+  if (whoKey) assignSpeaker(whoKey, null);
+  $("who").close();
+});
+$("whoCancel").addEventListener("click", () => $("who").close());
+$("who").addEventListener("click", (event) => {
+  if (event.target === $("who")) $("who").close();
+});
+
 function openSettings(focusId) {
-  $("sonioxKey").value = settings.sonioxKey;
-  $("claudeKey").value = settings.claudeKey;
+  fillKeyFields();
   $("claudeWorkspace").value = settings.claudeWorkspace;
   $("model").value = MODELS.some((m) => m.id === settings.model) ? settings.model : MODELS[0].id;
   $("about").value = settings.about;
+  renderPeopleEditor(settings.people);
   $("textSize").value = String(settings.textSize);
   $("showPolish").checked = settings.showPolish;
-  setKeysVisible(false);
   renderModelHint();
   if (!sheet.open) sheet.showModal();
   if (focusId) $(focusId).focus();
 }
 
-function setKeysVisible(visible) {
-  $("showKeys").checked = visible;
-  $("sonioxKey").type = visible ? "text" : "password";
-  $("claudeKey").type = visible ? "text" : "password";
+// A saved key is never put back on screen: its field is locked and empty.
+function fillKeyFields() {
+  for (const id of ["sonioxKey", "claudeKey"]) {
+    const field = $(id);
+    const saved = Boolean(settings[id]);
+    field.value = "";
+    field.disabled = saved;
+    field.placeholder = saved ? "Saved on this device" : "";
+  }
+  const any = Boolean(settings.sonioxKey || settings.claudeKey);
+  $("keysLocked").hidden = !any;
+  $("removeKeys").hidden = !any;
 }
 
-$("showKeys").addEventListener("change", () => setKeysVisible($("showKeys").checked));
+$("removeKeys").addEventListener("click", async () => {
+  if (!window.confirm("Remove both API keys from this device? Listening and replies stop until you enter them again.")) return;
+  if (listener.isWanted()) await listener.stop();
+  settings = { ...settings, sonioxKey: "", claudeKey: "" };
+  saveSettings();
+  fillKeyFields();
+});
 $("openSettings").addEventListener("click", () => openSettings());
 $("model").addEventListener("change", renderModelHint);
 
@@ -469,16 +627,18 @@ $("textSize").addEventListener("input", () => {
 
 $("settingsForm").addEventListener("submit", () => {
   settings = {
-    sonioxKey: $("sonioxKey").value.trim(),
-    claudeKey: $("claudeKey").value.trim(),
+    sonioxKey: settings.sonioxKey || $("sonioxKey").value.trim(),
+    claudeKey: settings.claudeKey || $("claudeKey").value.trim(),
     claudeWorkspace: $("claudeWorkspace").value.trim(),
     model: $("model").value,
     about: $("about").value.trim(),
+    people: readPeopleEditor(),
     textSize: Number($("textSize").value) || 1,
     showPolish: $("showPolish").checked,
   };
   saveSettings();
   applyDisplaySettings();
+  refreshNames();
   stickyNotice = false;
   hideNotice();
 });

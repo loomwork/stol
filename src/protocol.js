@@ -30,10 +30,19 @@ function speakerLabel(speaker, speakerNames) {
   return speakerNames?.[speaker] || `Speaker ${speaker}`;
 }
 
-export function buildUserMessage({ history = [], batch = [], speakerNames = {}, about = "" }) {
+export function describePeople(people = []) {
+  return people
+    .filter((person) => person?.name)
+    .map((person) => `- ${person.name}${person.role ? `: ${person.role}` : ""}`)
+    .join("\n");
+}
+
+export function buildUserMessage({ history = [], batch = [], speakerNames = {}, about = "", people = [] }) {
   const parts = [];
   const trimmedAbout = about.trim();
   if (trimmedAbout) parts.push(`What the guest told you about tonight:\n${trimmedAbout}`);
+  const who = describePeople(people);
+  if (who) parts.push(`People at the table, as the guest describes them:\n${who}`);
 
   if (history.length) {
     const lines = history.map(

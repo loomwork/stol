@@ -12,6 +12,8 @@ Register
 
 Polish marks the speaker's gender in some verb forms. Use the guest's gender if their notes about tonight make it clear. Otherwise choose wording that avoids gendered forms.
 
+If you are told who the guest is speaking to, address that person correctly: the right form for their gender and relationship, and their name in the vocative only where a Pole would naturally use it.
+
 Use the recent conversation, when given, so the reply fits what was just said.
 
 Output exactly three lines and nothing else:
@@ -19,9 +21,10 @@ PL: <the Polish phrase>
 SAY: <how to pronounce it for an English speaker: syllables joined with hyphens, the stressed syllable in capitals>
 MEANS: <a plain English back-translation of the Polish, so the guest knows what they are saying>`;
 
-export function buildReplyMessage({ english, formal, about = "", recent = [] }) {
+export function buildReplyMessage({ english, formal, about = "", recent = [], to = "" }) {
   const parts = [];
   if (about.trim()) parts.push(`The guest's notes about tonight:\n${about.trim()}`);
+  if (to.trim()) parts.push(`The guest is speaking to: ${to.trim()}`);
   if (recent.length) {
     parts.push(`Recent conversation:\n${recent.map((r) => `- ${r.pl}${r.en ? ` (${r.en})` : ""}`).join("\n")}`);
   }
@@ -43,7 +46,7 @@ let client = null;
 let clientKey = "";
 let useFallbacks = true;
 
-export async function composeReply({ claudeKey, claudeWorkspace, model, english, formal, about, recent }) {
+export async function composeReply({ claudeKey, claudeWorkspace, model, english, formal, about, recent, to }) {
   const cacheKey = `${claudeKey}|${claudeWorkspace ?? ""}`;
   if (!client || clientKey !== cacheKey) {
     // The key is the guest's own, typed into their own phone and kept there.
@@ -62,7 +65,7 @@ export async function composeReply({ claudeKey, claudeWorkspace, model, english,
       max_tokens: 3000,
       system: REPLY_SYSTEM_PROMPT,
       output_config: { effort: "low" },
-      messages: [{ role: "user", content: buildReplyMessage({ english, formal, about, recent }) }],
+      messages: [{ role: "user", content: buildReplyMessage({ english, formal, about, recent, to }) }],
     };
     if (useFallbacks && !model.startsWith("claude-haiku")) {
       params.betas = ["server-side-fallback-2026-07-01"];
